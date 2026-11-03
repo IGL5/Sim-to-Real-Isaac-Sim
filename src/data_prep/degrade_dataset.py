@@ -29,42 +29,42 @@ EFFECT_GROUPS = {
     "sensor":       ["noise", "chromatic", "contrast"]        # CMOS small-sensor noise, color fringing, ISP tone curve
 }
 
-# Hardness level presets (light, medium, hard) calibrated for aerial drone inspection
+# Hardness level presets (low, medium, high) calibrated for aerial drone inspection
 EFFECT_PRESETS = {
     "downscale": {
-        "light":  {"scale_range": (0.75, 0.90), "p": 0.3},
+        "low":  {"scale_range": (0.75, 0.90), "p": 0.3},
         "medium": {"scale_range": (0.60, 0.80), "p": 0.5},
-        "hard":   {"scale_range": (0.45, 0.65), "p": 0.7}
+        "high":   {"scale_range": (0.45, 0.65), "p": 0.7}
     },
     "contrast": {
-        "light":  {"brightness_limit": 0.03, "contrast_limit": (-0.10, 0.0), "p": 0.3},
+        "low":  {"brightness_limit": 0.03, "contrast_limit": (-0.10, 0.0), "p": 0.3},
         "medium": {"brightness_limit": 0.06, "contrast_limit": (-0.18, -0.02), "p": 0.5},
-        "hard":   {"brightness_limit": 0.10, "contrast_limit": (-0.28, -0.05), "p": 0.7}
+        "high":   {"brightness_limit": 0.10, "contrast_limit": (-0.28, -0.05), "p": 0.7}
     },
     "noise": {
-        "light":  {"std_range": (0.01, 0.03), "p": 0.3},
+        "low":  {"std_range": (0.01, 0.03), "p": 0.3},
         "medium": {"std_range": (0.02, 0.06), "p": 0.5},
-        "hard":   {"std_range": (0.05, 0.10), "p": 0.7}
+        "high":   {"std_range": (0.05, 0.10), "p": 0.7}
     },
     "compression": {
-        "light":  {"quality_range": (70, 90), "p": 0.4},
+        "low":  {"quality_range": (70, 90), "p": 0.4},
         "medium": {"quality_range": (50, 75), "p": 0.6},
-        "hard":   {"quality_range": (30, 50), "p": 0.8}
+        "high":   {"quality_range": (30, 50), "p": 0.8}
     },
     "motion_blur": {
-        "light":  {"blur_limit": (3, 3), "p": 0.2},
+        "low":  {"blur_limit": (3, 3), "p": 0.2},
         "medium": {"blur_limit": (3, 5), "p": 0.4},
-        "hard":   {"blur_limit": (5, 7), "p": 0.6}
+        "high":   {"blur_limit": (5, 7), "p": 0.6}
     },
     "chromatic": {
-        "light":  {"primary_distortion_limit": (-0.008, 0.008), "p": 0.25},
+        "low":  {"primary_distortion_limit": (-0.008, 0.008), "p": 0.25},
         "medium": {"primary_distortion_limit": (-0.015, 0.015), "p": 0.4},
-        "hard":   {"primary_distortion_limit": (-0.030, 0.030), "p": 0.6}
+        "high":   {"primary_distortion_limit": (-0.030, 0.030), "p": 0.6}
     },
     "vignette": {
-        "light":  {"intensity": 0.20, "p": 0.25},
+        "low":  {"intensity": 0.20, "p": 0.25},
         "medium": {"intensity": 0.35, "p": 0.4},
-        "hard":   {"intensity": 0.50, "p": 0.6}
+        "high":   {"intensity": 0.50, "p": 0.6}
     }
 }
 
@@ -230,8 +230,8 @@ def main():
     )
     parser.add_argument("--mode", choices=["replace", "augment"], default="replace",
                         help="replace: in-place overwrite | augment: creates duplicated _deg copies (default: replace)")
-    parser.add_argument("--hardness", choices=["light", "medium", "hard"], default="medium",
-                        help="Global degradation hardness level: light, medium, hard (default: medium)")
+    parser.add_argument("--hardness", choices=["low", "medium", "high"], default="medium",
+                        help="Global degradation hardness level: low, medium, high (default: medium)")
     parser.add_argument("--effects", nargs="+", default=["all"],
                         help=f"Effects or presets to apply. Presets: {list(EFFECT_GROUPS.keys())} | Individual: {AVAILABLE_EFFECTS} (default: all)")
     parser.add_argument("--ratio", type=float, default=0.7,
