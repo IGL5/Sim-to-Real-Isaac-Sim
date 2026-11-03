@@ -27,8 +27,8 @@ class ComparisonReporter:
             train_meta_path = model_root / config.METADATA_FOLDER_NAME / config.FILE_TRAIN_META
             dataset_meta_path = model_root / config.METADATA_FOLDER_NAME / config.FILE_DATASET_META
             
-            train_meta = TrainMetadata(train_meta_path).get_html_summary()
-            dataset_meta = DatasetMetadata(dataset_meta_path).get_html_summary()
+            train_meta = TrainMetadata(train_meta_path).get_html_summary() if train_meta_path.exists() else None
+            dataset_meta = DatasetMetadata(dataset_meta_path).get_html_summary() if dataset_meta_path.exists() else None
 
             self.data[display_label] = {
                 "audit": audit_meta,
@@ -47,7 +47,8 @@ class ComparisonReporter:
             audit = self.data[m].get("audit") or {}
             classes = audit.get("classes") or []
             for c in classes:
-                all_classes.add(c.get("name"))
+                if isinstance(c, dict) and c.get("name"):
+                    all_classes.add(c.get("name"))
 
         class_list = ["Global"] + sorted(list(all_classes))
         
@@ -80,7 +81,8 @@ class ComparisonReporter:
             
             ds_meta = self.data[m].get("dataset") or {}
             latest_session = ds_meta.get("latest_session") or {}
-            t = latest_session.get("performance", {}).get("average_time_per_frame_seconds", 0.0)
+            perf = latest_session.get("performance") or {} if isinstance(latest_session, dict) else {}
+            t = perf.get("average_time_per_frame_seconds", 0.0) or 0.0
             chart_data["global_metrics"]["gen_time"].append(t)
             
             # Métricas Globales / Macro (Dividimos precisión y recall por 100 para rango 0..1 en los gráficos)
@@ -92,12 +94,14 @@ class ComparisonReporter:
             chart_data["metrics_by_class"]["Global"]["f1"].append(global_metrics.get("f1", 0))
             
             conf_stats_global = audit.get("confidence_global") or {}
-            chart_data["metrics_by_class"]["Global"]["conf_tp"].append(conf_stats_global.get("True_Positives", {}).get("mean", 0))
-            chart_data["metrics_by_class"]["Global"]["conf_fp"].append(conf_stats_global.get("False_Positives", {}).get("mean", 0))
+            tp_stats = conf_stats_global.get("True_Positives") or {}
+            fp_stats = conf_stats_global.get("False_Positives") or {}
+            chart_data["metrics_by_class"]["Global"]["conf_tp"].append(tp_stats.get("mean", 0))
+            chart_data["metrics_by_class"]["Global"]["conf_fp"].append(fp_stats.get("mean", 0))
             
             # Métricas Per-Class
             classes = audit.get("classes") or []
-            class_map = {c_item.get("name"): c_item for c_item in classes}
+            class_map = {c_item.get("name"): c_item for c_item in classes if isinstance(c_item, dict)}
             for c in class_list:
                 if c == "Global": continue
                 c_data = class_map.get(c) or {}
