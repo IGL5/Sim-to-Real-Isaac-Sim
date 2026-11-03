@@ -63,8 +63,10 @@ class CleaningMetadata(BaseMetadataManager):
     @staticmethod
     def get_html_summary_from_session(session_data):
         """Devuelve los datos de limpieza aplanados para la vista."""
-        cleaning = session_data.get("cleaning", {})
-        if not cleaning:
+        if not session_data or not isinstance(session_data, dict):
+            return None
+        cleaning = session_data.get("cleaning")
+        if not cleaning or not isinstance(cleaning, dict):
             return None
             
         return {

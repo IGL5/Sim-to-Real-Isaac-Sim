@@ -1,5 +1,8 @@
 import time
+from datetime import datetime
+from pathlib import Path
 from src.core.metadata.base_manager import BaseMetadataManager
+from src.core import config
 
 
 class SimulationMetadata(BaseMetadataManager):
@@ -134,25 +137,158 @@ class SimulationMetadata(BaseMetadataManager):
 
         self.update_section("theoretical_distribution", dist_dict)
 
+    # --- MOCKED DATA GENERATOR & SAFETY DEFAULTS ---
+    @classmethod
+    def get_default_mock_data(cls, total_frames=0, width=640, height=640, total_objects=0, total_backgrounds=0,
+                              class_names=None, is_mocked=True, renderer="External / Injected (Mocked)"):
+        """
+        Generates a robust fallback/mocked dictionary containing all required
+        schema fields for simulation generation metadata.
+        """
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        safe_frames = max(1, total_frames) if total_frames > 0 else 1
+        avg_det = round(total_objects / safe_frames, 2) if total_frames > 0 else 0.0
+
+        if not class_names:
+            try:
+                from src.core.utils import project_utils as pu
+                class_names = pu.get_project_classes()
+            except Exception:
+                class_names = []
+
+        distinct_objects = {c: 1 for c in class_names} if class_names else {}
+        theo_dist = {}
+        if class_names:
+            pct = round(100.0 / len(class_names), 2)
+            for c in class_names:
+                theo_dist[c] = {
+                    "type": "detectable",
+                    "expected_max_count": 1.0,
+                    "percentage": pct
+                }
+
+        return {
+            "is_mocked": is_mocked,
+            "generation_date": now_str,
+            "config": {
+                "width": int(width),
+                "height": int(height),
+                "renderer": renderer,
+                "world_limits": [-1000, 1000, -1000, 1000],
+                "rt_subframes": 1
+            },
+            "performance": {
+                "total_frames_requested": int(total_frames),
+                "total_frames_generated": int(total_frames),
+                "total_attempts": int(total_frames),
+                "generation_efficiency_percent": 100.0,
+                "total_time_seconds": 0.0,
+                "average_time_per_frame_seconds": 0.0,
+                "was_interrupted": False
+            },
+            "content_density": {
+                "average_detectables_per_frame": avg_det,
+                "average_distractors_per_frame": 0.0,
+                "empty_target_frames": int(total_backgrounds),
+                "total_detectables_spawned": int(total_objects)
+            },
+            "domain_randomization": {
+                "sky_active": False,
+                "terrain_active": False,
+                "hdr_intensity_range": [1.0, 1.0],
+                "hdr_maps_available": 0,
+                "pbr_materials_loaded": 0,
+                "object_materials_randomized": [],
+                "distractor_materials_randomized": [],
+                "distinct_assets_used": {
+                    "objects": distinct_objects,
+                    "distractors": {}
+                }
+            },
+            "spatial_coverage": {
+                "camera_distance_range": [0.0, 0.0],
+                "camera_height_range": [0.0, 0.0],
+                "objects_max_radius": 0.0,
+                "distractor_max_radius": 0.0
+            },
+            "theoretical_distribution": theo_dist
+        }
+
+    @classmethod
+    def create_mock_file(cls, filepath, total_frames=0, width=640, height=640, total_objects=0, total_backgrounds=0,
+                         class_names=None, renderer="External / Injected (Mocked)"):
+        """Creates and commits a physical mocked generation_metadata.json file."""
+        instance = cls(filepath)
+        instance.data = cls.get_default_mock_data(
+            total_frames=total_frames,
+            width=width,
+            height=height,
+            total_objects=total_objects,
+            total_backgrounds=total_backgrounds,
+            class_names=class_names,
+            is_mocked=True,
+            renderer=renderer
+        )
+        instance.commit()
+        return Path(filepath)
+
+    @classmethod
+    def ensure_generation_metadata(cls, dir_path, default_count=0, default_width=640, default_height=640):
+        """
+        Ensures that dir_path has a generation_metadata.json file.
+        If missing, attempts to discover images to infer count and dimensions,
+        creates a mocked generation_metadata.json file on disk, and returns its Path.
+        """
+        dir_p = Path(dir_path)
+        meta_file = dir_p / config.FILE_GEN_META
+        if meta_file.exists():
+            return meta_file
+
+        # Scan for existing images in dir_p to populate reasonable defaults
+        valid_exts = config.VALID_IMAGE_EXTENSIONS
+        all_imgs = [p for p in dir_p.rglob("*") if p.is_file() and p.suffix.lower() in valid_exts] if dir_p.exists() else []
+        
+        frames_count = len(all_imgs) if all_imgs else default_count
+        w, h = default_width, default_height
+        if all_imgs:
+            try:
+                import cv2
+                sample = cv2.imread(str(all_imgs[0]))
+                if sample is not None:
+                    h, w = sample.shape[:2]
+            except Exception:
+                pass
+
+        print(f"🪄 [SimulationMetadata] No {config.FILE_GEN_META} in {dir_p}. Auto-generating mocked metadata ({frames_count} images, {w}x{h})...")
+        return cls.create_mock_file(meta_file, total_frames=frames_count, width=w, height=h)
+
     # --- THE GETTER FOR THE VIEW (HTML) ---
     @staticmethod
     def get_html_summary_from_session(session_data):
         """
         Recibe el bloque en crudo de la sesión y devuelve los visuales 
         y datos aplanados específicos de la simulación 3D.
+        Garantiza que cov_cam, cov_dist y cov_obj sean siempre valores numéricos seguros.
         """
-        sim_summary = {}
+        sim_summary = {
+            "cov_cam": 0.0,
+            "cov_dist": 0.0,
+            "cov_obj": 0.0
+        }
+        if not session_data or not isinstance(session_data, dict):
+            return sim_summary
+
         coverage = session_data.get("spatial_coverage", {})
-        
-        if coverage:
-            cam_max = coverage.get("camera_distance_range", [0, 0])[1]
-            dist_max = coverage.get("distractor_max_radius", 0)
-            obj_max = coverage.get("objects_max_radius", 0)
+        if coverage and isinstance(coverage, dict):
+            cam_range = coverage.get("camera_distance_range", [0, 0])
+            cam_max = cam_range[1] if isinstance(cam_range, (list, tuple)) and len(cam_range) > 1 else 0
+            dist_max = coverage.get("distractor_max_radius", 0) or 0
+            obj_max = coverage.get("objects_max_radius", 0) or 0
             
             abs_max = max(cam_max, dist_max, obj_max, 1.0)
             
-            sim_summary["cov_cam"] = (cam_max / abs_max) * 50
-            sim_summary["cov_dist"] = (dist_max / abs_max) * 50
-            sim_summary["cov_obj"] = (obj_max / abs_max) * 50
+            sim_summary["cov_cam"] = round((cam_max / abs_max) * 50, 2)
+            sim_summary["cov_dist"] = round((dist_max / abs_max) * 50, 2)
+            sim_summary["cov_obj"] = round((obj_max / abs_max) * 50, 2)
             
         return sim_summary
