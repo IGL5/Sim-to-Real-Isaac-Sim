@@ -1,6 +1,18 @@
 import json
+import sys
 from datetime import datetime
 from pathlib import Path
+
+if hasattr(sys.stdout, 'reconfigure'):
+    try:
+        sys.stdout.reconfigure(encoding='utf-8')
+    except Exception:
+        pass
+if hasattr(sys.stderr, 'reconfigure'):
+    try:
+        sys.stderr.reconfigure(encoding='utf-8')
+    except Exception:
+        pass
 
 class BaseMetadataManager:
     """
@@ -25,7 +37,10 @@ class BaseMetadataManager:
                 with open(path, 'r', encoding='utf-8') as f:
                     return json.load(f)
             except Exception as e:
-                print(f"⚠️ [BaseMetadataManager] Error reading JSON from {filepath}: {e}")
+                try:
+                    print(f"⚠️ [BaseMetadataManager] Error reading JSON from {filepath}: {e}")
+                except UnicodeEncodeError:
+                    print(f"[BaseMetadataManager] Error reading JSON from {filepath}: {e}")
         return {}
 
     def update_section(self, section_name, payload):
@@ -52,6 +67,12 @@ class BaseMetadataManager:
         try:
             with open(path, 'w', encoding='utf-8') as f:
                 json.dump(self.data, f, indent=4)
-            print(f"💾 Metadata successfully saved to: {self.filepath}")
+            try:
+                print(f"💾 Metadata successfully saved to: {self.filepath}")
+            except UnicodeEncodeError:
+                print(f"[BaseMetadataManager] Metadata successfully saved to: {self.filepath}")
         except Exception as e:
-            print(f"❌ [BaseMetadataManager] Critical error saving {self.filepath}: {e}")
+            try:
+                print(f"❌ [BaseMetadataManager] Critical error saving {self.filepath}: {e}")
+            except UnicodeEncodeError:
+                print(f"[BaseMetadataManager] Critical error saving {self.filepath}: {e}")
