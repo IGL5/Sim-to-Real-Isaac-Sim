@@ -11,6 +11,7 @@ import shutil
 import src.core.config as config
 from src.core.utils import project_utils as pu
 from src.core.metadata.train_builder import TrainMetadata
+from src.core.metadata.dataset_builder import DatasetMetadata
 
 
 TRAIN_IMGS = "images/train"
@@ -486,8 +487,22 @@ def main():
     )
 
     dataset_meta_src = Path(config.DATASET_METADATA_PATH)
+    if not dataset_meta_src.exists():
+        print("🪄 No dataset_metadata.json found in processed data. Generating fallback dataset metadata...")
+        DatasetMetadata.ensure_dataset_metadata(config.PROCESSED_DATA_DIR)
     if dataset_meta_src.exists():
-        shutil.copy2(dataset_meta_src, metadata_dir / config.FILE_DATASET_META)
+        target_dataset_meta = metadata_dir / config.FILE_DATASET_META
+        shutil.copy2(dataset_meta_src, target_dataset_meta)
+        
+        # Verify that copied metadata has fully formed sessions
+        model_ds_manager = DatasetMetadata(target_dataset_meta)
+        modified = False
+        for s in model_ds_manager.data.get("sessions", []):
+            if "config" not in s or "performance" not in s:
+                model_ds_manager._ensure_session_defaults(s)
+                modified = True
+        if modified:
+            model_ds_manager.commit()
 
     meta_manager.commit()
 

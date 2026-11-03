@@ -16,6 +16,7 @@ import src.core.config as config
 from src.core.utils import math_utils as mu
 from src.core.utils import project_utils as pu
 from src.core.metadata.dataset_builder import DatasetMetadata
+from src.core.metadata.sim_builder import SimulationMetadata
 from src.data_prep.utils.clean_analyzer import extract_class_mask_from_crop, extract_instance_mask_from_crop
 
 
@@ -443,6 +444,17 @@ def main():
     meta_manager = DatasetMetadata(config.DATASET_METADATA_PATH)
     
     source_meta_path = Path(args.source) / config.FILE_GEN_META
+    if not source_meta_path.exists():
+        candidate_raw = Path(config.RAW_DATA_DIR) / config.FILE_GEN_META
+        candidate_proc = Path(config.PROCESSED_DATA_DIR) / config.FILE_GEN_META
+        if candidate_raw.exists() and str(args.source) != str(config.RAW_DATA_DIR):
+            source_meta_path = candidate_raw
+            print(f"💡 Reusing existing generation metadata from raw: {candidate_raw}")
+        elif candidate_proc.exists() and str(args.source) != str(config.PROCESSED_DATA_DIR):
+            source_meta_path = candidate_proc
+            print(f"💡 Reusing existing generation metadata from processed: {candidate_proc}")
+        else:
+            source_meta_path = SimulationMetadata.ensure_generation_metadata(args.source)
 
     meta_manager.record_session(
         batch_id=batch_prefix,
@@ -455,6 +467,14 @@ def main():
     
     meta_manager.set_timestamp(key_name=config.UPDATE_TIMESTAMP_KEY)
     meta_manager.commit()
+
+    # Ensure processed directory also has a copy of generation_metadata.json
+    proc_gen_meta = Path(config.PROCESSED_DATA_DIR) / config.FILE_GEN_META
+    if not proc_gen_meta.exists() and source_meta_path.exists():
+        try:
+            shutil.copy2(source_meta_path, proc_gen_meta)
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":

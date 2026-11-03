@@ -17,6 +17,7 @@ if hasattr(sys.stderr, 'reconfigure'):
 
 from src.core import config
 from src.core.metadata.clean_builder import CleaningMetadata
+from src.core.metadata.sim_builder import SimulationMetadata
 from src.data_prep.utils.clean_fs import (
     is_image_corrupted,
     is_label_empty,
@@ -176,17 +177,16 @@ def clean_dataset(args):
 
     print_summary(stats, args)
     if not args.dry:
-        meta_path = dir_path / config.FILE_GEN_META
-        # Only record metadata if this directory has a generation_metadata.json (typically raw synthetic data)
-        if meta_path.exists() or dir_path == config.RAW_DATA_DIR:
-            meta_manager = CleaningMetadata(str(meta_path))
-            meta_manager.record_cleaning_stats(
-                stats=stats, 
-                move_empty_flag=args.move_empty, 
-                clean_labels_flag=args.clean_labels
-            )
-            meta_manager.set_timestamp(key_name=config.UPDATE_TIMESTAMP_KEY)
-            meta_manager.commit()
+        # Asegurar metadatos de generación (mock si procede) antes de registrar limpieza
+        meta_path = SimulationMetadata.ensure_generation_metadata(dir_path)
+        meta_manager = CleaningMetadata(str(meta_path))
+        meta_manager.record_cleaning_stats(
+            stats=stats, 
+            move_empty_flag=args.move_empty, 
+            clean_labels_flag=args.clean_labels
+        )
+        meta_manager.set_timestamp(key_name=config.UPDATE_TIMESTAMP_KEY)
+        meta_manager.commit()
 
 
 # ==========================================
