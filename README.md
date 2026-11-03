@@ -204,9 +204,9 @@ Simulate realistic sensor noise, lens blur, video transmission compression, and 
   * `all`: Full balanced battery of all 7 effects.
   * *Custom*: Any combination of individual effects (`downscale`, `contrast`, `noise`, `compression`, `motion_blur`, `chromatic`, `vignette`).
 * **Hardness Levels (`--hardness`)**:
-  * `light`: Subtle regularization for fine objects.
+  * `low`: Subtle regularization for fine objects.
   * `medium` *(default)*: Realistic operational drone inspection conditions.
-  * `hard`: Adverse conditions (high wind, severe compression, high ISO).
+  * `high`: Adverse conditions (high wind, severe compression, high ISO).
 
 ```bash
 # In-place degradation with transmission preset (streaming compression + zoom):
@@ -216,7 +216,7 @@ python -m src.data_prep.degrade_dataset --effects transmission --hardness medium
 python -m src.data_prep.degrade_dataset --effects flight --hardness medium
 
 # Augment mode: generate duplicated *_deg copies and labels without overwriting originals
-python -m src.data_prep.degrade_dataset --mode augment --effects transmission --hardness light
+python -m src.data_prep.degrade_dataset --mode augment --effects transmission --hardness low
 
 # Dry-run mode: in-memory simulation test without modifying files on disk
 python -m src.data_prep.degrade_dataset --effects all --hardness medium --dry
