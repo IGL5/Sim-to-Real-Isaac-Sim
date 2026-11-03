@@ -125,20 +125,20 @@
                 <tr>
                     <td>mAP@50 / mAP@50-95 (Global)</td>
                     {% for m in models %}<td style="font-size: 1.1em; font-weight: bold; color: #2980b9;">{{
-                        "%.3f"|format(data[m].audit.global.map50) }} / {{
-                        "%.3f"|format(data[m].audit.global.map50_95) }}</td>{% endfor %}
+                        "%.3f"|format(data[m].audit.global.map50 if (data[m].audit and data[m].audit.global and data[m].audit.global.map50 is defined) else 0.0) }} / {{
+                        "%.3f"|format(data[m].audit.global.map50_95 if (data[m].audit and data[m].audit.global and data[m].audit.global.map50_95 is defined) else 0.0) }}</td>{% endfor %}
                 </tr>
                 <tr>
                     <td>F1-Score (Global)</td>
-                    {% for m in models %}<td>{{ "%.3f"|format(data[m].audit.global.f1) }}</td>{% endfor %}
+                    {% for m in models %}<td>{{ "%.3f"|format(data[m].audit.global.f1 if (data[m].audit and data[m].audit.global and data[m].audit.global.f1 is defined) else 0.0) }}</td>{% endfor %}
                 </tr>
                 <tr>
                     <td>Optimal F1 (Threshold)</td>
                     {% for m in models %}
                     <td>
-                        <strong style="color: #16a085;">{{ "%.3f"|format(data[m].audit.global.optimal_f1) }}</strong>
+                        <strong style="color: #16a085;">{{ "%.3f"|format(data[m].audit.global.optimal_f1 if (data[m].audit and data[m].audit.global and data[m].audit.global.optimal_f1 is defined) else 0.0) }}</strong>
                         <span style="font-size: 0.85em; color: #7f8c8d;">(@{{
-                            "%.3f"|format(data[m].audit.global.optimal_conf) if data[m].audit.global.optimal_conf is defined else '0.000' }})</span>
+                            "%.3f"|format(data[m].audit.global.optimal_conf) if (data[m].audit and data[m].audit.global and data[m].audit.global.optimal_conf is defined) else '0.000' }})</span>
                     </td>
                     {% endfor %}
                 </tr>
@@ -155,19 +155,19 @@
                     {% for m in models %}
                     <td><span
                             style="background-color: #ecf0f1; padding: 4px 8px; border-radius: 4px; font-weight: bold; border: 1px solid #bdc3c7;">{{
-                            data[m].train.model_base if data[m].train else 'N/A' }}</span></td>
+                            data[m].train.model_base if (data[m].train and data[m].train.model_base is defined) else 'N/A' }}</span></td>
                     {% endfor %}
                 </tr>
                 <tr>
                     <td>Dataset Size (Images)</td>
-                    {% for m in models %}<td><strong>{{ data[m].dataset.global_totals.total_images if data[m].dataset
+                    {% for m in models %}<td><strong>{{ data[m].dataset.global_totals.total_images if (data[m].dataset and data[m].dataset.global_totals and data[m].dataset.global_totals.total_images is defined)
                             else 'N/A' }}</strong> imgs</td>{% endfor %}
                 </tr>
                 <tr>
                     <td>Transfer Learning (Frozen Layers)</td>
                     {% for m in models %}
                     <td>
-                        {% if data[m].train and data[m].train.freeze_layers > 0 %}
+                        {% if data[m].train and data[m].train.freeze_layers is defined and data[m].train.freeze_layers > 0 %}
                         <span style="color: #27ae60; font-weight:bold;">Yes ({{
                             data[m].train.freeze_layers }})</span>
                         {% else %}
@@ -179,7 +179,7 @@
                 <tr>
                     <td>Training Hardware</td>
                     {% for m in models %}<td style="font-size: 0.85em; color: #7f8c8d;">{{
-                        data[m].train.device_name if data[m].train else 'N/A' }}</td>{% endfor %}
+                        data[m].train.device_name if (data[m].train and data[m].train.device_name is defined) else 'N/A' }}</td>{% endfor %}
                 </tr>
                 <tr style="background-color: #bdc3c7;">
                     <td colspan="{{ models|length + 1 }}"
@@ -190,8 +190,8 @@
                 <tr>
                     <td>Model Weight (.pt)</td>
                     {% for m in models %}
-                    <td><strong style="color: #e67e22;">{{ data[m].train.best_weights_mb if data[m].train and
-                            data[m].train.best_weights_mb else 'N/A' }}</strong> MB</td>
+                    <td><strong style="color: #e67e22;">{{ data[m].train.best_weights_mb if (data[m].train and
+                            data[m].train.best_weights_mb is defined and data[m].train.best_weights_mb) else 'N/A' }}</strong> MB</td>
                     {% endfor %}
                 </tr>
             </tbody>
