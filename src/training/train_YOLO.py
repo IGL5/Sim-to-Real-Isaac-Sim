@@ -52,7 +52,17 @@ def check_gpu():
         return 'cpu', cpu_name
 
 
-def create_yaml_config():
+def has_test_dataset():
+    """
+    Checks if a test set with valid images is available in processed data.
+    """
+    test_dir = Path(config.DATASET_TEST_IMAGES)
+    if not test_dir.exists():
+        return False
+    return any(p.is_file() and p.suffix.lower() in config.VALID_IMAGE_EXTENSIONS for p in test_dir.iterdir())
+
+
+def create_yaml_config(include_test=True):
     """
     Creates a YAML config file for YOLO.
     """
@@ -68,9 +78,11 @@ def create_yaml_config():
         'path': str(config.PROCESSED_DATA_DIR),
         'train': TRAIN_IMGS,
         'val': VAL_IMGS,
-        'test': TEST_REL,
         'names': {i: name for i, name in enumerate(class_names)}
     }
+
+    if include_test and has_test_dataset():
+        yaml_config['test'] = TEST_REL
 
     yaml_path = Path(config.PROCESSED_DATA_DIR) / 'dataset_config.yaml'
 
@@ -316,6 +328,7 @@ def main():
     parser.add_argument('--lr0', type=float, default=0.00, help="Initial learning rate (use 0.0001 for fine-tuning)")
     parser.add_argument('--progressive', action='store_true', help="Activate the 2-phase training (LP-FT) ideal for Sim-to-Real")
     parser.add_argument('--keep_mosaic', action='store_true', help="Keep mosaic augmentation active through the whole training")
+    parser.add_argument('--skip_test', action='store_true', help="Skip test set evaluation (evaluates on val split instead)")
     args = parser.parse_args()
 
     start_time = time.time()
@@ -330,8 +343,11 @@ def main():
 
     print(f"🚀 Starting training: {model_type} | Epochs: {args.epochs} | Exp: {experiment_name}| LR: {args.lr0}")
 
+    # Check if test set is available
+    test_available = has_test_dataset() and not args.skip_test
+
     # 1. Create the treasure map (YAML)
-    yaml_file = create_yaml_config()
+    yaml_file = create_yaml_config(include_test=test_available)
 
     # 2. Load the model
     try:
@@ -424,11 +440,17 @@ def main():
     best_weight = Path(config.PROJECT_DIR) / experiment_name / config.BEST_MODEL_SUBPATH
     print(f"💾 Best model saved at: {best_weight}")
 
-    # 4. Validation (TEST SET)
-    print("\n📊 Evaluating final precision in the TEST SET...")
-    metrics = model.val(split='test', project=str(config.PROJECT_DIR), name=f"{experiment_name}/val")
-    print(f"🎯 mAP50-95 (Test Set): {metrics.box.map:.4f}")
-    print(f"🎯 mAP50 (Test Set):    {metrics.box.map50:.4f}")
+    # 4. Validation
+    if test_available:
+        print("\n📊 Evaluating final precision in the TEST SET...")
+        val_split = 'test'
+    else:
+        print("\n📊 Evaluating final precision in the VAL SET (No test set active)...")
+        val_split = 'val'
+
+    metrics = model.val(split=val_split, project=str(config.PROJECT_DIR), name=f"{experiment_name}/val")
+    print(f"🎯 mAP50-95 ({val_split.capitalize()} Set): {metrics.box.map:.4f}")
+    print(f"🎯 mAP50 ({val_split.capitalize()} Set):    {metrics.box.map50:.4f}")
 
     # 5. Export to ONNX (Ideal para Isaac Sim / ROS / TensorRT)
     try:
