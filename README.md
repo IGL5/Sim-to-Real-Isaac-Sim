@@ -185,6 +185,9 @@ python -m src.data_prep.clean_dataset --dir data/01_raw --clean_labels
 # Rebuild the dataset from scratch (Detection: Bboxes)
 python -m src.data_prep.dataset_manager
 
+# Rebuild dataset without test split (80% train / 20% val for external test set workflows)
+python -m src.data_prep.dataset_manager --skip_test
+
 # Convert dataset for Instance Segmentation (Polygons) and move files to save disk
 python -m src.data_prep.dataset_manager --segmentation --move
 
@@ -236,6 +239,9 @@ python -m src.training.train_YOLO --epochs 100 --patience 15
 
 # Fine-tune starting from an existing model
 python -m src.training.train_YOLO --finetune --lr0 0.0001
+
+# Train skipping test set evaluation (evaluates on val split, auto-detected if test split is missing)
+python -m src.training.train_YOLO --skip_test
 ```
 
 > [!NOTE]
