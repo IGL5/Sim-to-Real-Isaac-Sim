@@ -26,7 +26,7 @@ if not CLASES:
     print("   Asegúrate de ejecutar el simulador al menos una vez para generarlo.")
     exit(1)
 
-def create_dir_structure(append_mode):
+def create_dir_structure(append_mode, skip_test=False):
     """ 
     Creates the folder structure.
     If append_mode is False, erases what was there to start from scratch.
@@ -36,7 +36,7 @@ def create_dir_structure(append_mode):
         print(f"🧹 Reset mode: Deleting previous dataset in {config.PROCESSED_DATA_DIR}...")
         shutil.rmtree(processed_dir)
     
-    subsets = ['train', 'val', 'test']
+    subsets = ['train', 'val'] if skip_test else ['train', 'val', 'test']
     for subset in subsets:
         (processed_dir / 'images' / subset).mkdir(parents=True, exist_ok=True)
         (processed_dir / 'labels' / subset).mkdir(parents=True, exist_ok=True)
@@ -293,6 +293,7 @@ def main():
     parser.add_argument('--source', type=str, default=config.RAW_DATA_DIR, help="Path to the raw dataset folder")
     parser.add_argument('--is_yolo', action='store_true', help="Indicates that source labels are already in YOLO format")
     parser.add_argument('--segmentation', action='store_true', help="Conversion of pixel masks to YOLO polygons")
+    parser.add_argument('--skip_test', action='store_true', help="Skip test set generation: split 80/20 (train/val) and don't create test split")
     parser.add_argument('--override_class', nargs='+', default=[], help="Override classes. Use a single number to override ALL" \
                         " (e.g., --override_class 0) or pairs to map specific classes " \
                         "(e.g., --override_class mountain_bike=0 road_bike=0)")
@@ -374,7 +375,7 @@ def main():
             print(f"🔀 Scalpel mode. Active mapping: {override_map}")
 
     # 1. Prepare structure
-    create_dir_structure(args.append)
+    create_dir_structure(args.append, skip_test=args.skip_test)
 
     # 2. Generate unique prefix for this batch of data
     batch_prefix = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -401,15 +402,22 @@ def main():
         total_files = len(all_files)
         print(f"✂️  LIMIT ACTIVE: Processing reduced to {total_files} random images.")
 
-    train_end = int(total_files * config.TRAIN_RATIO)
-    val_end = train_end + int(total_files * config.VAL_RATIO)
-    
-    train_files = all_files[:train_end]
-    val_files = all_files[train_end:val_end]
-    test_files = all_files[val_end:]
+    if args.skip_test:
+        train_end = int(total_files * 0.8)
+        train_files = all_files[:train_end]
+        val_files = all_files[train_end:]
+        test_files = []
+        print(f"📊 New files found: {total_files} (Split 80/20, test skipped via --skip_test)")
+        print(f"   Train: {len(train_files)} | Val: {len(val_files)} | Test: 0")
+    else:
+        train_end = int(total_files * config.TRAIN_RATIO)
+        val_end = train_end + int(total_files * config.VAL_RATIO)
+        train_files = all_files[:train_end]
+        val_files = all_files[train_end:val_end]
+        test_files = all_files[val_end:]
+        print(f"📊 New files found: {total_files}")
+        print(f"   Train: {len(train_files)} | Val: {len(val_files)} | Test: {len(test_files)}")
 
-    print(f"📊 New files found: {total_files}")
-    print(f"   Train: {len(train_files)} | Val: {len(val_files)} | Test: {len(test_files)}")
     if args.segmentation:
         print("   Task: Segmentation (YOLO polygon labels)")
     else:
@@ -429,8 +437,22 @@ def main():
     print("🚀 Processing Val...")
     val_stats = process_subset(val_files, 'val', batch_prefix, raw_labels_path, raw_images_path, args.move, args.is_yolo, args.segmentation, raw_seg_path, override_all, override_map)
     
-    print("🚀 Processing Test...")
-    test_stats = process_subset(test_files, 'test', batch_prefix, raw_labels_path, raw_images_path, args.move, args.is_yolo, args.segmentation, raw_seg_path, override_all, override_map)
+    if test_files:
+        print("🚀 Processing Test...")
+        test_stats = process_subset(test_files, 'test', batch_prefix, raw_labels_path, raw_images_path, args.move, args.is_yolo, args.segmentation, raw_seg_path, override_all, override_map)
+    else:
+        print("⏭️  Skipping Test split processing (--skip_test active or 0 test files).")
+        test_stats = {
+            "images": 0, 
+            "objects": 0, 
+            "backgrounds": 0,
+            "eda": {
+                "bbox_area": mu.calculate_1d_stats([]),
+                "aspect_ratio": mu.calculate_1d_stats([]),
+                "center_x": mu.calculate_1d_stats([]),
+                "center_y": mu.calculate_1d_stats([])
+            }
+        }
 
     print("-" * 40)
     print("✅ PROCESSING COMPLETED")
